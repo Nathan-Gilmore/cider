@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { configureComponentTest } from '../../testing/component-test';
 
 import { TemplateGeneratorComponent } from './template-generator.component';
 
@@ -7,10 +8,7 @@ describe('TemplateGeneratorComponent', () => {
   let fixture: ComponentFixture<TemplateGeneratorComponent>;
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [TemplateGeneratorComponent]
-    })
-    .compileComponents();
+    await configureComponentTest();
 
     fixture = TestBed.createComponent(TemplateGeneratorComponent);
     component = fixture.componentInstance;

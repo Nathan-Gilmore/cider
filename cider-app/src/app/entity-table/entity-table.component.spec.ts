@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { configureComponentTest } from '../../testing/component-test';
 
 import { EntityTableComponent } from './entity-table.component';
 
@@ -7,10 +8,7 @@ describe('EntityTableComponent', () => {
   let fixture: ComponentFixture<EntityTableComponent<any, any>>;
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      declarations: [EntityTableComponent]
-    })
-      .compileComponents();
+    await configureComponentTest();
   });
 
   beforeEach(() => {

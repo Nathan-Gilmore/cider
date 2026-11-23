@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { configureComponentTest } from '../../testing/component-test';
 
 import { CardsTabMenuComponent } from './cards-tab-menu.component';
 
@@ -7,10 +8,7 @@ describe('CardsTabMenuComponent', () => {
   let fixture: ComponentFixture<CardsTabMenuComponent>;
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      declarations: [ CardsTabMenuComponent ]
-    })
-    .compileComponents();
+    await configureComponentTest();
   });
 
   beforeEach(() => {

@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { configureComponentTest } from '../../testing/component-test';
 
 import { ExportSelectionDialogComponent } from './export-selection-dialog.component';
 
@@ -7,10 +8,7 @@ describe('ExportSelectionDialogComponent', () => {
   let fixture: ComponentFixture<ExportSelectionDialogComponent>;
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      declarations: [ ExportSelectionDialogComponent ]
-    })
-    .compileComponents();
+    await configureComponentTest();
   });
 
   beforeEach(() => {

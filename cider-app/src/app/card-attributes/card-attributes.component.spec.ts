@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { configureComponentTest } from '../../testing/component-test';
 
 import { CardAttributesComponent } from './card-attributes.component';
 
@@ -7,10 +8,7 @@ describe('CardAttributesComponent', () => {
   let fixture: ComponentFixture<CardAttributesComponent>;
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      declarations: [ CardAttributesComponent ]
-    })
-    .compileComponents();
+    await configureComponentTest();
   });
 
   beforeEach(() => {

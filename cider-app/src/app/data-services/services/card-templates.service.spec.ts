@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideEmptyAppDb } from '../../../testing/empty-app-db';
 
 import { CardTemplatesService } from './card-templates.service';
 
@@ -6,7 +7,7 @@ describe('CardTemplatesService', () => {
   let service: CardTemplatesService;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({});
+    TestBed.configureTestingModule({ providers: [provideEmptyAppDb()] });
     service = TestBed.inject(CardTemplatesService);
   });
 

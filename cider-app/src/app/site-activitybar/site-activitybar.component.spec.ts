@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { configureComponentTest } from '../../testing/component-test';
 
 import { SiteActivitybarComponent } from './site-activitybar.component';
 
@@ -7,10 +8,7 @@ describe('SiteActivitybarComponent', () => {
   let fixture: ComponentFixture<SiteActivitybarComponent>;
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [SiteActivitybarComponent]
-    })
-    .compileComponents();
+    await configureComponentTest();
 
     fixture = TestBed.createComponent(SiteActivitybarComponent);
     component = fixture.componentInstance;

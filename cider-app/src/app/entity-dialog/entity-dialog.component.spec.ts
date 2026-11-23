@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { configureComponentTest } from '../../testing/component-test';
 
 import { EntityDialogComponent } from './entity-dialog.component';
 
@@ -7,10 +8,7 @@ describe('EntityDialogComponent', () => {
   let fixture: ComponentFixture<EntityDialogComponent<any, any>>;
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      declarations: [EntityDialogComponent]
-    })
-      .compileComponents();
+    await configureComponentTest();
   });
 
   beforeEach(() => {

@@ -1,17 +1,10 @@
-import { TestBed } from '@angular/core/testing';
 import { Deck } from '../types/deck.type';
 
 import { InMemoryService } from './in-memory.service';
 
 describe('InMemoryService', () => {
-  let service: InMemoryService<Deck, number>;
-
-  beforeEach(() => {
-    TestBed.configureTestingModule({});
-    service = TestBed.inject(InMemoryService);
-  });
-
   it('should be created', () => {
+    const service = new InMemoryService<Deck, number>();
     expect(service).toBeTruthy();
   });
 });

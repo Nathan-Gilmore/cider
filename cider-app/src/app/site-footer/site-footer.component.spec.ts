@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { configureComponentTest } from '../../testing/component-test';
 
 import { SiteFooterComponent } from './site-footer.component';
 
@@ -7,10 +8,7 @@ describe('SiteFooterComponent', () => {
   let fixture: ComponentFixture<SiteFooterComponent>;
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      declarations: [ SiteFooterComponent ]
-    })
-    .compileComponents();
+    await configureComponentTest();
   });
 
   beforeEach(() => {
