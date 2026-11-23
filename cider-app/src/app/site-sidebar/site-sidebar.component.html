@@ -15,3 +15,27 @@
 <app-entity-dialog [service]="service" [(visible)]="dialogVisible" [entity]="entity" [title]="dialogTitle"
     (onCreate)="onEntityCreated($event)" (visibleChange)="onDialogVisibleChange($event)"></app-entity-dialog>
 <p-confirmDialog [style]="{width: '450px'}"></p-confirmDialog>
+<p-dialog [header]="'sidebar.asset-usage' | translate" [(visible)]="assetUsageVisible"
+    [modal]="true" appendTo="body" [style]="{width: '32rem', maxWidth: '95vw', maxHeight: '80vh'}">
+    @if (assetUsage; as usage) {
+        <div class="asset-usage">
+            <strong>{{ usage.name }}</strong>
+            @if (usage.loading) {
+                <p role="status">{{ 'sidebar.asset-usage-loading' | translate }}</p>
+            } @else if (usage.failed) {
+                <p role="alert">{{ 'sidebar.asset-usage-error' | translate }}</p>
+            } @else if (usage.matches.length === 0) {
+                <p>{{ 'sidebar.asset-usage-empty' | translate }}</p>
+            } @else {
+                <ul>
+                    @for (match of usage.matches; track match.templateId) {
+                        <li>
+                            <a [routerLink]="['/decks', match.deckId, 'templates', match.templateId]"
+                                (click)="assetUsageVisible = false">{{ match.deckName }} / {{ match.templateName }}</a>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    }
+</p-dialog>

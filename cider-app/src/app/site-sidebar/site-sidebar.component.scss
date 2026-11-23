@@ -1,3 +1,11 @@
+.asset-usage {
+    overflow-wrap: anywhere;
+
+    li + li {
+        margin-top: 0.5rem;
+    }
+}
+
 :host ::ng-deep p-tree {
     flex: 1;
     display: flex;

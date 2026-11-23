@@ -25,12 +25,12 @@ export class CardToHtmlPipe implements PipeTransform {
     }
 
     return this.safeHtmlAndStyle(card,
-      this.executeHandlebars(template.html, card, assetUrls),
-      this.executeHandlebars(template.css, card, assetUrls),
+      this.renderSource(template.html, card, assetUrls),
+      this.renderSource(template.css, card, assetUrls),
       uuid);
   }
 
-  private executeHandlebars(htmlTemplate: string, card: Card, assetUrls?: any): string {
+  renderSource(htmlTemplate: string, card: Card, assetUrls?: any): string {
     if (!htmlTemplate) {
       return '';
     }

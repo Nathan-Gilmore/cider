@@ -18,6 +18,16 @@ import { TranslateService } from '@ngx-translate/core';
 import { ProjectStateService } from '../data-services/services/project-state.service';
 import { PersistentPath } from '../data-services/types/persistent-path.type';
 import { Asset } from '../data-services/types/asset.type';
+import { CardsService } from '../data-services/services/cards.service';
+import { CardToHtmlPipe } from '../shared/pipes/template-to-html.pipe';
+import { hasAssetReference } from '../shared/utils/template-asset-reference';
+
+interface TemplateUsage {
+  deckId: number;
+  deckName: string;
+  templateId: number;
+  templateName: string;
+}
 
 @Component({
   selector: 'app-site-sidebar',
@@ -34,6 +44,13 @@ export class SiteSidebarComponent implements OnInit {
   updatingFiles: boolean = false;
   dialogVisible: boolean = false;
   dialogTitle: string = '';
+  assetUsageVisible = false;
+  assetUsage?: {
+    name: string;
+    loading: boolean;
+    failed: boolean;
+    matches: TemplateUsage[];
+  };
   service: EntityService<any, any>;
   entity: any = {};
 
@@ -49,7 +66,9 @@ export class SiteSidebarComponent implements OnInit {
     private httpClient: HttpClient,
     private router: Router,
     private projectStateService: ProjectStateService,
-    private db: AppDB) {
+    private db: AppDB,
+    private cardsService: CardsService,
+    private cardToHtml: CardToHtmlPipe) {
     // Initialize or fetch any necessary data here
     // observe the decks and templates
     // for every deck, fetch every template and create a tree node
@@ -568,6 +587,13 @@ export class SiteSidebarComponent implements OnInit {
                 command: () => {
                   this.openDeleteDialog(asset.id, this.assetsService);
                 }
+              },
+              {
+                label: this.translate.instant('sidebar.find-asset-usage'),
+                icon: 'pi pi-search',
+                command: () => {
+                  void this.openAssetUsage(asset);
+                }
               }
             ],
           },
@@ -604,6 +630,65 @@ export class SiteSidebarComponent implements OnInit {
       console.error('Error updating sidebar files:', e);
     } finally {
       this.updatingFiles = false;
+    }
+  }
+
+  async openAssetUsage(asset: Asset) {
+    const usage = {
+      name: asset.path ? `${asset.path}/${asset.name}` : asset.name,
+      loading: true,
+      failed: false,
+      matches: [] as TemplateUsage[]
+    };
+    this.assetUsage = usage;
+    this.assetUsageVisible = true;
+
+    try {
+      const assetKeys = [...(asset.path ? asset.path.split('/') : []), asset.name].map(StringUtils.toKebabCase);
+      const [decks, templates, assetUrls] = await Promise.all([
+        this.decksService.getAll(),
+        this.templatesService.getAllUnfiltered(),
+        firstValueFrom(this.assetsService.getAssetUrls())
+      ]);
+      const deckNames = new Map(decks.map(deck => [deck.id, deck.name]));
+      const projectTemplates = templates.filter(template => deckNames.has(template.deckId));
+      const matchedIds = new Set(projectTemplates.filter(template =>
+        hasAssetReference(template.html || '', assetKeys) || hasAssetReference(template.css || '', assetKeys)
+      ).map(template => template.id));
+      const candidates = new Map(projectTemplates.filter(template =>
+        !matchedIds.has(template.id) && (template.html?.includes('{{') || template.css?.includes('{{'))
+      )
+        .map(template => [template.id, template]));
+
+      const assetUrl = assetKeys.reduce((folder, key) => folder?.[key], assetUrls);
+      if (typeof assetUrl === 'string' && assetUrl && candidates.size > 0) {
+        const cards = await this.cardsService.getAllUnfiltered();
+        for (const card of cards) {
+          for (const id of new Set([card.frontCardTemplateId, card.backCardTemplateId])) {
+            const template = candidates.get(id);
+            if (!template || matchedIds.has(id)) continue;
+            if (this.cardToHtml.renderSource(template.html, card, assetUrls).includes(assetUrl) ||
+                this.cardToHtml.renderSource(template.css, card, assetUrls).includes(assetUrl)) {
+              matchedIds.add(id);
+            }
+          }
+        }
+      }
+
+      usage.matches = projectTemplates
+        .filter(template => matchedIds.has(template.id))
+        .map(template => ({
+          deckId: template.deckId,
+          deckName: deckNames.get(template.deckId)!,
+          templateId: template.id,
+          templateName: template.name
+        }))
+        .sort((a, b) => a.deckName.localeCompare(b.deckName) || a.templateName.localeCompare(b.templateName));
+    } catch (error) {
+      console.error('Error looking up asset usage:', error);
+      usage.failed = true;
+    } finally {
+      usage.loading = false;
     }
   }
 

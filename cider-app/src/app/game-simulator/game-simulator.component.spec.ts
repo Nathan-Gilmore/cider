@@ -1,10 +1,11 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { NgZone } from '@angular/core';
+import { CdkDrag, CdkDragEnd } from '@angular/cdk/drag-drop';
 import { GameSimulatorComponent } from './game-simulator.component';
+import { GameSimulatorStateService } from './game-simulator-state.service';
 import { DecksService } from '../data-services/services/decks.service';
 import { CardsService } from '../data-services/services/cards.service';
 import { CardTemplatesService } from '../data-services/services/card-templates.service';
 import { TranslateService } from '@ngx-translate/core';
-import { of } from 'rxjs';
 
 describe('GameSimulatorComponent', () => {
   let component: GameSimulatorComponent;
@@ -12,27 +13,42 @@ describe('GameSimulatorComponent', () => {
   let cardsServiceSpy: jasmine.SpyObj<CardsService>;
   let translateServiceSpy: jasmine.SpyObj<TranslateService>;
   let cardTemplatesServiceSpy: jasmine.SpyObj<CardTemplatesService>;
+  let gameState: GameSimulatorStateService;
+  let dragEnd: CdkDragEnd;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     decksServiceSpy = jasmine.createSpyObj('DecksService', ['getAll']);
     cardsServiceSpy = jasmine.createSpyObj('CardsService', ['getAll', 'getFieldsUnfiltered']);
     translateServiceSpy = jasmine.createSpyObj('TranslateService', ['instant']);
-    cardTemplatesServiceSpy = jasmine.createSpyObj('CardTemplatesService', [], {
-      // Mock any properties if needed
-    });
+    // Mock the template lookup method.
+    cardTemplatesServiceSpy = jasmine.createSpyObj('CardTemplatesService', ['get']);
 
     decksServiceSpy.getAll.and.returnValue(Promise.resolve([]));
     cardsServiceSpy.getAll.and.returnValue(Promise.resolve([]));
+    // Initialize the shared state before constructing the component.
+    // Each test then sets up the stacks it needs.
+    gameState = new GameSimulatorStateService(decksServiceSpy, cardsServiceSpy);
+    await gameState.resetGame();
+
+    // Simulate drag end with a drop near the target.
+    const source = jasmine.createSpyObj<CdkDrag>('CdkDrag', ['getFreeDragPosition', 'getRootElement']);
+    source.getFreeDragPosition.and.returnValue({ x: 100, y: 100 });
+    source.getRootElement.and.returnValue(document.createElement('div'));
+    dragEnd = {
+      source,
+      distance: { x: 0, y: 0 },
+      dropPoint: { x: 100, y: 100 },
+      event: new MouseEvent('mouseup')
+    };
 
     component = new GameSimulatorComponent(
       decksServiceSpy,
       cardsServiceSpy,
       translateServiceSpy,
-      cardTemplatesServiceSpy
+      cardTemplatesServiceSpy,
+      gameState,
+      new NgZone({ enableLongStackTrace: false })
     );
-
-    // Manually trigger initialization if needed, but constructor called resetGame which calls services
-    // Since we are unit testing logic, we can manually setup state
   });
 
   it('should preserve discard stack and reposition it when merged into another stack', () => {
@@ -55,20 +71,14 @@ describe('GameSimulatorComponent', () => {
       deletable: false
     } as any;
 
-    component.stacks = [targetStack, discardStack];
-    component.discard = discardStack;
-    component['draggingStack'] = true;
-    component['hoveredItem'] = targetStack;
-
-    // Simulate drag end
-    const event = {
-      source: {
-        getFreeDragPosition: () => ({ x: 100, y: 100 }) // Dropped near target
-      }
-    } as any;
+    gameState.stacks = [targetStack, discardStack];
+    gameState.discard = discardStack;
+    component.draggingStack = true;
+    component.hoveredItem = targetStack;
 
     // Act
-    component.onDragEnded(event, component.stacks, discardStack);
+    // Simulate drag end
+    component.onDragEnded(dragEnd, component.stacks, discardStack);
 
     // Assert
     // 1. Cards should be moved to target stack
@@ -83,7 +93,7 @@ describe('GameSimulatorComponent', () => {
     expect(component.stacks).toContain(discardStack);
 
     // 4. Discard stack should be repositioned
-    // Since gameBoundary is not mocked, clampPosition returns input pos.
+    // The new position is within the virtual table bounds, so clamping leaves it unchanged.
     // Logic: newX = targetStack.pos.x + 120 = 220
     // Logic: newY = targetStack.pos.y + 20 = 120
     expect(discardStack.pos.x).toBe(220);
@@ -110,20 +120,14 @@ describe('GameSimulatorComponent', () => {
       deletable: true
     } as any;
 
-    component.stacks = [targetStack, sourceStack];
-    // component.discard is undefined or different
-    component['draggingStack'] = true;
-    component['hoveredItem'] = targetStack;
-
-    // Simulate drag end
-    const event = {
-      source: {
-        getFreeDragPosition: () => ({ x: 100, y: 100 })
-      }
-    } as any;
+    gameState.stacks = [targetStack, sourceStack];
+    // The source stack is separate from the discard stack.
+    component.draggingStack = true;
+    component.hoveredItem = targetStack;
 
     // Act
-    component.onDragEnded(event, component.stacks, sourceStack);
+    // Simulate drag end
+    component.onDragEnded(dragEnd, component.stacks, sourceStack);
 
     // Assert
     // 1. Cards should be moved
