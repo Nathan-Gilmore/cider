@@ -56,8 +56,27 @@ export class CardToHtmlPipe implements PipeTransform {
     if (!html || !css) {
       return '';
     }
-    let sanitizedStyle = css.replace(/([^{}]*\{)/g, `.card-preview.card-${uuid} $1`)
-      .replace(/\!important/g, '');
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(css.replace(/\!important/g, ''));
+    this.scopeRules(sheet.cssRules, `.card-preview.card-${uuid}`);
+    const sanitizedStyle = Array.from(sheet.cssRules, rule => rule.cssText).join('\n');
     return this.domSanitizer.bypassSecurityTrustHtml(`${html}<style>${sanitizedStyle}</style>`);
+  }
+
+  private scopeRules(rules: CSSRuleList, scope: string): void {
+    for (const rule of Array.from(rules)) {
+      if (rule instanceof CSSStyleRule) {
+        // Only top-level commas separate selectors. Functions and quoted attributes may contain commas.
+        let depth = 0;
+        const selector = rule.selectorText.replace(/\\[\s\S]|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[()[\],]/g, token => {
+          if (token === '(' || token === '[') depth++;
+          if (token === ')' || token === ']') depth--;
+          return token === ',' && depth === 0 ? `, ${scope} ` : token;
+        });
+        rule.selectorText = `${scope} ${selector}`;
+      } else if ('cssRules' in rule && !(rule instanceof CSSKeyframesRule)) {
+        this.scopeRules((rule as CSSGroupingRule).cssRules, scope);
+      }
+    }
   }
 }
