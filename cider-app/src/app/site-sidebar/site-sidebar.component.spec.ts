@@ -1,8 +1,9 @@
 import { HttpClient } from '@angular/common/http';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { BehaviorSubject, of, Subject } from 'rxjs';
+import { TreeModule } from 'primeng/tree';
 
 import { ElectronService } from '../data-services/electron/electron.service';
 import { AppDB } from '../data-services/indexed-db/db';
@@ -20,7 +21,10 @@ import { SiteSidebarComponent } from './site-sidebar.component';
 
 describe('SiteSidebarComponent', () => {
   let component: SiteSidebarComponent;
+  let fixture: ComponentFixture<SiteSidebarComponent>;
   let templates: jasmine.SpyObj<CardTemplatesService>;
+  let assets: Asset[];
+  let changes: Subject<{ type: string }>;
   const firstTemplate: CardTemplate = { id: 11, deckId: 1, name: 'Front', html: '<div></div>', css: '' };
   const secondTemplate: CardTemplate = { id: 22, deckId: 2, name: 'Back', html: '<div></div>', css: '' };
   const unrelatedTemplate: CardTemplate = {
@@ -38,12 +42,18 @@ describe('SiteSidebarComponent', () => {
 
   beforeEach(() => {
     asset = { id: 1, path: 'Map Icons', name: 'Travel Marker', file: new Blob() };
+    assets = [asset];
+    changes = new Subject();
     templates = jasmine.createSpyObj<CardTemplatesService>('CardTemplatesService', ['getAllUnfiltered']);
+    templates.getAllUnfiltered.and.resolveTo([]);
     TestBed.configureTestingModule({
       declarations: [SiteSidebarComponent],
+      imports: [TreeModule],
       providers: [
         { provide: AssetsService, useValue: {
-          getAssetUrls: () => of({ 'map-icons': { 'travel-marker': 'blob:travel-marker' } })
+          getAssetUrls: () => of({ 'map-icons': { 'travel-marker': 'blob:travel-marker' } }),
+          getAllMetadata: async () => assets,
+          getFolders: async () => ['Map Icons']
         } },
         { provide: CardTemplatesService, useValue: templates },
         { provide: CardsService, useValue: { getAllUnfiltered: async () => [] } },
@@ -51,16 +61,55 @@ describe('SiteSidebarComponent', () => {
           { id: 1, name: 'Events' }, { id: 2, name: 'Trade' }
         ] } },
         CardToHtmlPipe,
-        ...[AppDB, CardAttributesService, DocumentsService, ElectronService, HttpClient,
-          ProjectStateService, Router, TranslateService].map(provide => ({ provide, useValue: {} }))
+        { provide: AppDB, useValue: { isOpen: () => true, onChange: () => changes } },
+        { provide: DocumentsService, useValue: { getAll: async () => [] } },
+        { provide: ElectronService, useValue: {
+          isElectron: () => false,
+          getIsProjectOpen: () => new BehaviorSubject(false),
+          getProjectHomeUrl: () => of({ path: '/test-project' })
+        } },
+        { provide: ProjectStateService, useValue: { getDirtyEntities: () => of([]) } },
+        { provide: TranslateService, useValue: { stream: (key: string) => of(key), instant: (key: string) => key } },
+        ...[CardAttributesService, HttpClient, Router].map(provide => ({ provide, useValue: {} }))
       ]
-    }).overrideTemplate(SiteSidebarComponent, '');
-    component = TestBed.createComponent(SiteSidebarComponent).componentInstance;
+    }).overrideTemplate(SiteSidebarComponent, '<p-tree [value]="files" [trackBy]="trackFile" />');
+    fixture = TestBed.createComponent(SiteSidebarComponent);
+    component = fixture.componentInstance;
   });
 
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('removes a deleted asset without rebuilding surviving rows or reopening collapsed decks', fakeAsync(() => {
+    assets.push(...Array.from({ length: 30 }, (_, index) => ({
+      ...asset, id: index + 2, name: `Asset ${index + 2}`
+    })));
+    fixture.detectChanges();
+    tick(500);
+    fixture.detectChanges();
+    const tree: HTMLElement = fixture.nativeElement;
+    const scrollPane = tree.querySelector<HTMLElement>('.p-tree-root')!;
+    scrollPane.style.height = '160px';
+    scrollPane.style.flex = 'none';
+    scrollPane.querySelector<HTMLElement>('[aria-label="sidebar.decks"] button')!.click();
+    fixture.detectChanges();
+    const survivingRow = scrollPane.querySelector('[aria-label="Asset 20"]');
+    scrollPane.scrollTop = 200;
+    const scrollTop = scrollPane.scrollTop;
+    expect(scrollTop).toBeGreaterThan(0);
+
+    assets = assets.filter(item => item.id !== asset.id);
+    changes.next({ type: 'delete' });
+    changes.next({ type: 'update' });
+    tick(500);
+    fixture.detectChanges();
+
+    expect(scrollPane.querySelector('[aria-label="Travel Marker"]')).toBeNull();
+    expect(scrollPane.querySelector('[aria-label="Asset 20"]')).toBe(survivingRow);
+    expect(scrollPane.querySelector('[aria-label="sidebar.decks"]')?.getAttribute('aria-expanded')).toBe('false');
+    expect(scrollPane.scrollTop).toBe(scrollTop);
+  }));
 
   it('Find Usage successfully finds CSS usages in multiple templates', async () => {
     templates.getAllUnfiltered.and.resolveTo([

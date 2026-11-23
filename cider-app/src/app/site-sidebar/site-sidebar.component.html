@@ -1,4 +1,4 @@
-<p-tree [value]="files" styleClass="file-tree" [filter]="true" [filterPlaceholder]="'controls.search' | translate"
+<p-tree [value]="files" [trackBy]="trackFile" styleClass="file-tree" [filter]="true" [filterPlaceholder]="'controls.search' | translate"
     [selectionMode]="'single'" [(selection)]="selectedFile" [contextMenu]="cm" [draggableNodes]="true"
     [droppableNodes]="true" (onNodeDrop)="onNodeDrop($event)" draggableScope="self" droppableScope="self"
     (onNodeContextMenuSelect)="onNodeContextMenuSelect($event)" (onNodeSelect)="onNodeSelect($event)">

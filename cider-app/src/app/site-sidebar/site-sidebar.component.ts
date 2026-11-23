@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { ConfirmationService, MenuItem, MessageService, TreeDragDropService, TreeNode } from 'primeng/api';
 import { DecksService } from '../data-services/services/decks.service';
 import { AssetsService } from '../data-services/services/assets.service';
@@ -6,7 +6,7 @@ import { CardTemplatesService } from '../data-services/services/card-templates.s
 import { Action } from 'rxjs/internal/scheduler/Action';
 import { CardAttributesService } from '../data-services/services/card-attributes.service';
 import { ElectronService } from '../data-services/electron/electron.service';
-import { combineLatest, debounceTime, firstValueFrom, lastValueFrom, merge, timeout } from 'rxjs';
+import { debounceTime, filter, firstValueFrom } from 'rxjs';
 import StringUtils from '../shared/utils/string-utils';
 import { TreeNodeContextMenuSelectEvent, TreeNodeSelectEvent, TreeNodeDropEvent } from 'primeng/tree';
 import { Router } from '@angular/router';
@@ -42,6 +42,7 @@ export class SiteSidebarComponent implements OnInit {
   selectedFile: TreeNode | null = null;
   menuItems: MenuItem[] = [];
   updatingFiles: boolean = false;
+  private updatePending = false;
   dialogVisible: boolean = false;
   dialogTitle: string = '';
   assetUsageVisible = false;
@@ -68,7 +69,8 @@ export class SiteSidebarComponent implements OnInit {
     private projectStateService: ProjectStateService,
     private db: AppDB,
     private cardsService: CardsService,
-    private cardToHtml: CardToHtmlPipe) {
+    private cardToHtml: CardToHtmlPipe,
+    private changeDetector: ChangeDetectorRef) {
     // Initialize or fetch any necessary data here
     // observe the decks and templates
     // for every deck, fetch every template and create a tree node
@@ -92,18 +94,12 @@ export class SiteSidebarComponent implements OnInit {
     });
 
     // Structural changes (create/delete/reset): full tree rebuild
-    this.db.onChange().pipe(debounceTime(500)).subscribe((change: any) => {
-      const isProjectOpen: boolean = this.electronService.getIsProjectOpen().getValue();
-      if (!this.electronService.isElectron() || isProjectOpen) {
-        if (!change || change.type === 'create' || change.type === 'delete' || change.type === 'reset') {
-          console.log('structural change detected, full sidebar update');
-          this.updateFiles().then(() => {
-            this.updateDirtyIndicators();
-          });
-        } else {
-          // Content-only update: just refresh dirty indicators without expensive tree rebuild
-          this.updateDirtyIndicators();
-        }
+    this.db.onChange().pipe(
+      filter(change => !change || ['create', 'delete', 'reset'].includes(change.type)),
+      debounceTime(500)
+    ).subscribe(() => {
+      if (!this.electronService.isElectron() || this.electronService.getIsProjectOpen().getValue()) {
+        void this.updateFiles();
       }
     });
 
@@ -119,7 +115,7 @@ export class SiteSidebarComponent implements OnInit {
       return;
     }
     if (this.updatingFiles) {
-      console.warn('Files are already being updated. Skipping this update.');
+      this.updatePending = true;
       return;
     }
     this.updatingFiles = true;
@@ -231,9 +227,8 @@ export class SiteSidebarComponent implements OnInit {
       // -----------------------------------------------
       // Fetch decks and their templates
       // -----------------------------------------------
-      await this.decksService.getAll().then(decks => {
-        let deckFolderChildren: TreeNode[] = [];
-        decks.forEach(deck => {
+      await this.decksService.getAll().then(async decks => {
+        const deckFolderChildren = await Promise.all(decks.map(async deck => {
           let deckChildren: TreeNode[] = [];
 
           deckChildren.push({
@@ -301,7 +296,7 @@ export class SiteSidebarComponent implements OnInit {
           // -----------------------------------------------
           // Fetch deck templates
           // -----------------------------------------------
-          this.templatesService.getAllUnfiltered({ deckId: (deck || {}).id }).then(templates =>
+          await this.templatesService.getAllUnfiltered({ deckId: deck.id }).then(templates =>
             templates.forEach(template => {
               deckChildren.push({
                 label: template.name,
@@ -350,7 +345,7 @@ export class SiteSidebarComponent implements OnInit {
             }
             ));
 
-          let deckFile = {
+          return {
             label: deck.name,
             data: {
               url: '/decks/' + deck.id + '/cards',
@@ -396,8 +391,7 @@ export class SiteSidebarComponent implements OnInit {
             droppable: true,
             children: deckChildren
           };
-          deckFolderChildren.push(deckFile);
-        });
+        }));
 
         let decksFolder: TreeNode = {
           label: this.translate.instant('sidebar.decks'),
@@ -625,12 +619,45 @@ export class SiteSidebarComponent implements OnInit {
 
       updatedFiles.push(assetsRoot);
 
-      this.files = updatedFiles;
+      this.applyUpdatedFiles(updatedFiles);
     } catch (e) {
       console.error('Error updating sidebar files:', e);
     } finally {
       this.updatingFiles = false;
+      if (this.updatePending) {
+        this.updatePending = false;
+        await this.updateFiles();
+      }
     }
+  }
+
+  readonly trackFile = (_index: number, node: TreeNode) => node.key;
+
+  private applyUpdatedFiles(updatedFiles: TreeNode[]) {
+    const expandedByKey = new Map<string, boolean>();
+    const recordExpansion = (node: TreeNode) => {
+      if (node.key && node.expanded !== undefined) {
+        expandedByKey.set(node.key, node.expanded);
+      }
+      node.children?.forEach(recordExpansion);
+    };
+    this.files.forEach(recordExpansion);
+
+    const selectedKey = this.selectedFile?.key;
+    this.selectedFile = null;
+    const setKeyAndRestoreState = (node: TreeNode) => {
+      const key = node.data.url ?? `asset-folder:${node.data.path}`;
+      node.key = key;
+      node.expanded = expandedByKey.get(key) ?? node.expanded;
+      if (key === selectedKey) {
+        this.selectedFile = node;
+      }
+      node.children?.forEach(setKeyAndRestoreState);
+    };
+    updatedFiles.forEach(setKeyAndRestoreState);
+    this.files = updatedFiles;
+    this.updateDirtyIndicators();
+    this.changeDetector.markForCheck();
   }
 
   async openAssetUsage(asset: Asset) {

@@ -1,11 +1,12 @@
 import { Component } from '@angular/core';
 import { AssetsService } from '../data-services/services/assets.service';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Asset } from '../data-services/types/asset.type';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import StringUtils from '../shared/utils/string-utils';
 import FileUtils from '../shared/utils/file-utils';
-import { combineLatest, forkJoin, take } from 'rxjs';
+import { catchError, combineLatest, EMPTY, from, map, switchMap } from 'rxjs';
 import { parse } from 'opentype.js';
 import { DomSanitizer, SafeUrl } from '@angular/platform-browser';
 
@@ -56,6 +57,7 @@ export class AssetComponent {
 
   constructor(
     private route: ActivatedRoute,
+    private router: Router,
     private messageService: MessageService,
     private confirmationService: ConfirmationService,
     private sanitizer: DomSanitizer,
@@ -64,20 +66,29 @@ export class AssetComponent {
     combineLatest({
       assetUrls: this.assetsService.getAssetUrls(),
       routeParams: this.route.paramMap
-    }).subscribe(({ assetUrls, routeParams }) => {
-      const assetIdString = routeParams.get('assetId') || '';
-      const assetId = parseInt(assetIdString, 10);
-      this.assetUrls = assetUrls;
-
-      if (!isNaN(assetId)) {
-        this.assetsService.get(assetId).then((asset) => {
-          this.asset = asset;
-          this.updateFileDetails();
-        }).catch(error => {
-          console.error(`Error fetching asset with ID ${assetId}:`, error);
-        });
+    }).pipe(
+      switchMap(({ assetUrls, routeParams }) => {
+        const assetId = parseInt(routeParams.get('assetId') || '', 10);
+        if (isNaN(assetId)) {
+          return EMPTY;
+        }
+        return from(this.assetsService.get(assetId)).pipe(
+          map(asset => ({ asset, assetUrls })),
+          catchError(error => {
+            console.error(`Error fetching asset with ID ${assetId}:`, error);
+            return EMPTY;
+          })
+        );
+      }),
+      takeUntilDestroyed()
+    ).subscribe(({ asset, assetUrls }) => {
+      if (!asset) {
+        void this.router.navigateByUrl('/assets', { replaceUrl: true });
+        return;
       }
-
+      this.asset = asset;
+      this.assetUrls = assetUrls;
+      this.updateFileDetails();
     });
   }
 
