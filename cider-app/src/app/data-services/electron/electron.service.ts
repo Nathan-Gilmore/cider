@@ -416,6 +416,15 @@ export class ElectronService {
     }, document.content);
   }
 
+  private assetFilename(asset: Asset): string {
+    const original = asset.diskFilename;
+    if (original && original !== '.' && original !== '..' && !/[\\/:]/.test(original)
+      && StringUtils.splitNameAndExtension(original).name === asset.name) {
+      return original;
+    }
+    return StringUtils.toKebabCase(asset.name) + '.' + StringUtils.mimeToExtension(asset.file.type);
+  }
+
   public async saveAsset(homeUrl: PersistentPath, asset: Asset): Promise<boolean> {
     if (!this.isElectron()) return false;
     const assetsUrl = homeUrl.path + "/" + ElectronService.ASSETS_DIR;
@@ -428,8 +437,7 @@ export class ElectronService {
     // Ensure the folder exists
     await this.createDirectory({ bookmark: homeUrl.bookmark, path: fullFolderPath });
 
-    const extension = StringUtils.mimeToExtension(asset.file.type);
-    const filename = StringUtils.toKebabCase(asset.name) + '.' + extension;
+    const filename = this.assetFilename(asset);
     const fullPath = fullFolderPath + '/' + filename;
 
     const buffer = await asset.file.arrayBuffer();
@@ -453,8 +461,7 @@ export class ElectronService {
     const validAssetPaths = new Set<string>();
 
     currentAssets.forEach(asset => {
-      const extension = StringUtils.mimeToExtension(asset.file.type);
-      const filename = StringUtils.toKebabCase(asset.name) + '.' + extension;
+      const filename = this.assetFilename(asset);
       const relativePath = asset.path ? asset.path + '/' + filename : filename;
       validAssetPaths.add(relativePath);
     });
@@ -599,7 +606,7 @@ export class ElectronService {
     // read assets recursively
     // Helper to traverse and collect assets/folders
     const folderPaths = new Set<string>();
-    const assetFiles: { path: string, relativePath: string, name: string, extension: string }[] = [];
+    const assetFiles: { path: string, relativePath: string, name: string, extension: string, diskFilename: string }[] = [];
 
     const traverseAssets = async (currentPath: string, relativePath: string) => {
       const entries = await this.listDirectory({ bookmark: homeUrl.bookmark, path: currentPath });
@@ -616,6 +623,7 @@ export class ElectronService {
             path: entryPath,
             relativePath: relativePath,
             name: split.name,
+            diskFilename: entry.name,
             extension: split.extension
           });
         }
@@ -639,6 +647,7 @@ export class ElectronService {
       await assetsService.create(<any>{
         file: file,
         name: fileInfo.name,
+        diskFilename: fileInfo.diskFilename,
         path: fileInfo.relativePath
       }, true);
     }));

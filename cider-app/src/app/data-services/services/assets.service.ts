@@ -81,6 +81,7 @@ export class AssetsService extends IndexedDbService<Asset, number> {
         await this.create({
           file: file,
           name: assetName,
+          diskFilename: fileName,
           path: relativePath
         } as any, true);
         this.updateAssetUrls();
