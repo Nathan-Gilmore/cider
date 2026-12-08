@@ -1,4 +1,23 @@
 {
+    "showcase": {
+        "arrangement": "Arrangement",
+        "row": "Side by side",
+        "fan": "Fan",
+        "grid": "Grid",
+        "title": "Showcase",
+        "choose": "Choose cards",
+        "spacing": "Spacing",
+        "reflection": "Reflection",
+        "background": "Background",
+        "reverse": "Face left",
+        "save": "Save PNG",
+        "empty": "Select a card to build a showcase.",
+        "loading": "Rendering cards…",
+        "error": "Could not render the selected faces. Check their templates and try again.",
+        "retry": "Retry",
+        "earlier": "Move earlier",
+        "later": "Move later"
+    },
     "welcome": {
         "title": "Welcome",
         "subtitle": "Use the explorer on the left to get started",

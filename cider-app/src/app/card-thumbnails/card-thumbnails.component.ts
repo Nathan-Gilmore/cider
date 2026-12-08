@@ -1,7 +1,10 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { CardTemplatesService } from '../data-services/services/card-templates.service';
 import { CardsService } from '../data-services/services/cards.service';
 import { Card } from '../data-services/types/card.type';
+import { LocalStorageService } from '../data-services/local-storage/local-storage.service';
+import { previewOffsetPx } from '../shared/utils/preview-offset';
+import { FilterService } from 'primeng/api';
 import { TranslateService } from '@ngx-translate/core';
 
 @Component({
@@ -11,7 +14,12 @@ import { TranslateService } from '@ngx-translate/core';
     standalone: false
 })
 export class CardThumbnailsComponent implements OnInit {
-  @ViewChild('dv') dv!: DataView;
+  trimInset = 0;
+  layout = 'grid';
+  layoutOptions = [{ label: 'Grid', value: 'grid' }, { label: 'Showcase', value: 'showcase' }];
+  query = '';
+  filteredCards: Card[] = [];
+  first = 0;
   thumbnailCards: Card[] = [];
   zoomLevel: number = 0.3;
   zoomOptions: any[] = [
@@ -26,7 +34,7 @@ export class CardThumbnailsComponent implements OnInit {
     { label: 'Backs', value: 'backs' },
     { label: 'Both', value: 'both' }
   ];
-  filterFields: string = "";
+  filterFields: string[] = [];
   copyOptions: any[] = [
     { label: 'Singles', value: 'singles' },
     { label: 'Copies', value: 'copies' }
@@ -35,18 +43,25 @@ export class CardThumbnailsComponent implements OnInit {
 
 
   constructor(public cardsService: CardsService,
+    private storage: LocalStorageService,
     private translate: TranslateService,
+    private filters: FilterService,
     public templatesService: CardTemplatesService) { }
 
   ngOnInit(): void {
+    const settings = this.storage.getPreviewSettings();
+    this.trimInset = previewOffsetPx(settings?.trimOffset ?? 0.125, settings?.trimUnit ?? 'in');
     this.refreshCards();
     this.cardsService.getFields().then(fields => {
-      this.filterFields = fields.map(field => field.field).join(',');
+      this.filterFields = fields.map(field => field.field);
+      this.applyFilter();
     });
 
     // update side options labels and copy options labels
     // whenever the language changes
     this.translate.stream('welcome.title').subscribe(() => {
+      this.layoutOptions[0].label = this.translate.instant('showcase.grid');
+      this.layoutOptions[1].label = this.translate.instant('showcase.title');
       this.sideOptions[0].label = this.translate.instant('controls.fronts');
       this.sideOptions[1].label = this.translate.instant('controls.backs');
       this.sideOptions[2].label = this.translate.instant('controls.both');
@@ -68,11 +83,15 @@ export class CardThumbnailsComponent implements OnInit {
         }
       });
       this.thumbnailCards = expandedList;
+      this.applyFilter();
     });
   }
 
-  filter(input: any) {
-    (this.dv as any).filter(input.target.value, 'contains');
+  applyFilter() {
+    this.first = 0;
+    this.filteredCards = this.query
+      ? this.filters.filter(this.thumbnailCards, this.filterFields, this.query, 'contains')
+      : this.thumbnailCards;
   }
 
 }

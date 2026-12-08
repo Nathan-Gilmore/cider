@@ -32,6 +32,12 @@
     position: relative;
 }
 
+.trim-viewport {
+    display: flow-root;
+    width: fit-content;
+    overflow: hidden;
+}
+
 .scale-wrapper {
     display: block;
 }

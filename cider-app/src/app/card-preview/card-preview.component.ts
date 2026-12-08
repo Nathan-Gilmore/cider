@@ -1,8 +1,9 @@
-import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, Input, OnChanges, OnDestroy, OnInit, QueryList, SecurityContext, SimpleChanges, ViewChildren } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, DestroyRef, Input, OnChanges, OnDestroy, OnInit, QueryList, SecurityContext, SimpleChanges, ViewChildren } from '@angular/core';
 import { AssetsService } from '../data-services/services/assets.service';
 import { CardTemplate } from '../data-services/types/card-template.type';
 import { Card } from '../data-services/types/card.type';
 import { v4 as uuid } from 'uuid';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AsyncSubject, lastValueFrom } from 'rxjs';
 import { RenderCacheService } from '../data-services/services/render-cache.service';
 import { CardToHtmlPipe } from '../shared/pipes/template-to-html.pipe';
@@ -27,6 +28,7 @@ export class CardPreviewComponent implements OnInit, AfterViewInit, OnChanges, O
   @Input() tiltable: boolean = false;
   @Input() holographic: boolean | undefined = false;
   @Input() version: number = 0;
+  @Input() cropInset = 0;
   @Input() showTrimLines: boolean = false;
   @Input() trimOffsetPx: number = 37.5;
   @Input() showSafeLines: boolean = false;
@@ -43,6 +45,7 @@ export class CardPreviewComponent implements OnInit, AfterViewInit, OnChanges, O
   private resizeObserver?: ResizeObserver;
 
   constructor(
+    private destroyRef: DestroyRef,
     private assetsService: AssetsService,
     private renderCacheService: RenderCacheService,
     private imageRendererService: ImageRendererService,
@@ -78,7 +81,7 @@ export class CardPreviewComponent implements OnInit, AfterViewInit, OnChanges, O
   }
 
   ngOnInit(): void {
-    this.assetsService.getAssetUrls().subscribe(assetUrls => {
+    this.assetsService.getAssetUrls().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(assetUrls => {
       this.assetUrls = assetUrls;
       this.changeDetectorRef.markForCheck();
     });
@@ -144,4 +147,3 @@ export class CardPreviewComponent implements OnInit, AfterViewInit, OnChanges, O
     return this.isCacheLoadedSubject.asObservable();
   }
 }
-

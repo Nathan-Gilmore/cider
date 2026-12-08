@@ -1,34 +1,41 @@
 <p-card styleClass="page-card tabbed-card">
   <div class="card-controls">
+    @if (layout === 'grid') {
     <p-selectButton [options]="zoomOptions" [(ngModel)]="zoomLevel" class="p-mr-3" optionLabel="label"
       optionValue="value" required="true" allowEmpty="false"></p-selectButton>
+    }
     <p-selectButton [options]="sideOptions" [(ngModel)]="sideSelected" class="p-mr-3" optionLabel="label"
       optionValue="value" required="true" allowEmpty="false"></p-selectButton>
     <p-selectButton [options]="copyOptions" [(ngModel)]="copySelected" class="p-mr-3" optionLabel="label"
       optionValue="value" required="true" (onChange)="refreshCards()" allowEmpty="false"></p-selectButton>
+    <p-selectButton [options]="layoutOptions" [(ngModel)]="layout" optionLabel="label" optionValue="value" [allowEmpty]="false"></p-selectButton>
     <div class="filler"></div>
     <p-iconfield>
-      <input type="text" pInputText [placeholder]="'controls.search' | translate" (input)="filter($event)" />
+      <input type="text" pInputText [placeholder]="'controls.search' | translate" [(ngModel)]="query" (ngModelChange)="applyFilter()" />
       <p-inputicon styleClass="pi pi-search" />
     </p-iconfield>
   </div>
   <div class="card-thumbnails">
-    <p-dataview #dv [value]="thumbnailCards" [rows]="25" [paginator]="true" paginatorPosition="bottom"
-      [filterBy]="filterFields" [alwaysShowPaginator]="false" [showCurrentPageReport]="true">
+    @if (layout === 'showcase') {
+    <app-card-showcase [cards]="filteredCards" [side]="sideSelected" [cropInset]="trimInset"></app-card-showcase>
+    } @else {
+    <p-dataview [value]="filteredCards" [first]="first" (onPage)="first = $event.first" [rows]="25" [paginator]="true" paginatorPosition="bottom"
+      [alwaysShowPaginator]="false" [showCurrentPageReport]="true">
       <ng-template let-cards #list>
         <div class="card-list">
           @for (card of cards; track $index) {
           @if (sideSelected == 'fronts' || sideSelected == 'both') {
-          <app-card-preview [cache]="false" [tiltable]="true" [card]="card" [scale]="zoomLevel"
+          <app-card-preview [cache]="false" [tiltable]="true" [cropInset]="trimInset" [card]="card" [scale]="zoomLevel"
             [template]="card.frontCardTemplateId | entity: templatesService | async"></app-card-preview>
           }
           @if (sideSelected == 'backs' || sideSelected == 'both') {
-          <app-card-preview [cache]="false" [tiltable]="true" [card]="card" [scale]="zoomLevel"
+          <app-card-preview [cache]="false" [tiltable]="true" [cropInset]="trimInset" [card]="card" [scale]="zoomLevel"
             [template]="card.backCardTemplateId | entity: templatesService | async"></app-card-preview>
           }
           }
         </div>
       </ng-template>
     </p-dataview>
+    }
   </div>
 </p-card>

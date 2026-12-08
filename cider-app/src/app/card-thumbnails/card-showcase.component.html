@@ -1,0 +1,38 @@
+<details>
+  <summary>{{ 'showcase.choose' | translate }} ({{ selected.length }})</summary>
+  <div class="picker">
+    <div>
+      @for (card of cards; track $index) {
+        <label><input type="checkbox" [checked]="selected.includes($index)" (change)="toggle($index)"> {{ card.name || card.id }}</label>
+      }
+    </div>
+    <ol>
+      @for (index of selected; track index; let pos = $index) {
+        <li>{{ cards[index].name || cards[index].id }}
+          <button type="button" [disabled]="$first" [attr.aria-label]="'showcase.earlier' | translate" (click)="move(pos, -1)">↑</button>
+          <button type="button" [disabled]="$last" [attr.aria-label]="'showcase.later' | translate" (click)="move(pos, 1)">↓</button>
+        </li>
+      }
+    </ol>
+  </div>
+</details>
+<div class="tools">
+  <label>{{ 'showcase.arrangement' | translate }}
+    <select [(ngModel)]="style.arrangement" (ngModelChange)="redraw()">
+      <option value="row">{{ 'showcase.row' | translate }}</option>
+      <option value="fan">{{ 'showcase.fan' | translate }}</option>
+    </select>
+  </label>
+  <label>{{ 'showcase.spacing' | translate }} <input type="range" min="0.45" max="1.25" step="0.01" [(ngModel)]="style.spacing" (ngModelChange)="redraw()"></label>
+  <label>{{ 'showcase.reflection' | translate }} <input type="range" min="0" max="0.7" step="0.01" [(ngModel)]="style.reflection" (ngModelChange)="redraw()"></label>
+  <label>{{ 'showcase.background' | translate }} <input type="color" [(ngModel)]="style.background" (ngModelChange)="redraw()"></label>
+  <label><input type="checkbox" [(ngModel)]="style.reverse" (ngModelChange)="redraw()"> {{ 'showcase.reverse' | translate }}</label>
+  <button pButton type="button" [disabled]="status !== 'ready'" (click)="save()">{{ 'showcase.save' | translate }}</button>
+</div>
+@if (status !== 'ready') {
+  <p role="status">{{ ('showcase.' + status) | translate }}
+    @if (status === 'error') { <button type="button" (click)="render()">{{ 'showcase.retry' | translate }}</button> }
+  </p>
+}
+<canvas #stage [hidden]="status !== 'ready'" [attr.aria-label]="'showcase.title' | translate"></canvas>
+<div class="capture" inert aria-hidden="true"><ng-container #capture></ng-container></div>

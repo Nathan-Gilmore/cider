@@ -81,6 +81,7 @@ import { SharedModule } from './shared/shared.module';
 import { ExportCardsComponent } from './export-cards/export-cards.component';
 import { CardsTabMenuComponent } from './cards-tab-menu/cards-tab-menu.component';
 import { CardAttributesComponent } from './card-attributes/card-attributes.component';
+import { CardShowcaseComponent } from './card-thumbnails/card-showcase.component';
 import { CardThumbnailsComponent } from './card-thumbnails/card-thumbnails.component';
 import { PageHeaderComponent } from './page-header/page-header.component';
 import { WelcomeComponent } from './welcome/welcome.component';
@@ -126,6 +127,7 @@ import { DropdownOptionEditorComponent } from './shared/components/dropdown-opti
         CardsTabMenuComponent,
         CardAttributesComponent,
         CardThumbnailsComponent,
+        CardShowcaseComponent,
         PageHeaderComponent,
         WelcomeComponent,
         ExportSelectionDialogComponent,
@@ -226,4 +228,3 @@ import { DropdownOptionEditorComponent } from './shared/components/dropdown-opti
     ]
 })
 export class AppModule { }
-

@@ -1,3 +1,4 @@
+import { previewOffsetPx } from '../shared/utils/preview-offset';
 import { Component, OnInit, HostListener, SecurityContext, ViewChild, ElementRef, AfterViewInit, OnDestroy } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
 import { ConfirmationService, MessageService } from 'primeng/api';
@@ -166,18 +167,11 @@ export class CardTemplatesComponent implements OnInit, AfterViewInit, OnDestroy 
   }
 
   public getTrimOffsetPx(): number {
-    return this.convertToPx(this.previewSettings.trimOffset, this.previewSettings.trimUnit);
+    return previewOffsetPx(this.previewSettings.trimOffset, this.previewSettings.trimUnit);
   }
 
   public getSafeOffsetPx(): number {
-    return this.convertToPx(this.previewSettings.safeOffset, this.previewSettings.safeUnit);
-  }
-
-  private convertToPx(value: number, unit: 'in' | 'px' | 'mm'): number {
-    if (unit === 'px') return value;
-    if (unit === 'in') return value * 300;
-    if (unit === 'mm') return (value / 25.4) * 300;
-    return value;
+    return previewOffsetPx(this.previewSettings.safeOffset, this.previewSettings.safeUnit);
   }
 
   ngAfterViewInit(): void {
