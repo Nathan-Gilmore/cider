@@ -57,6 +57,9 @@ export class EntitySpreadsheetComponent implements OnInit, OnDestroy {
     }
 
     ngOnDestroy(): void {
+        // Completing flushes the last debounced edit before navigation tears down the table.
+        this.columnChangeSubject.complete();
+        this.dataChangeSubject.complete();
         this.subscriptions.unsubscribe();
     }
 
@@ -181,7 +184,10 @@ export class EntitySpreadsheetComponent implements OnInit, OnDestroy {
     private async processDataChange(newData: Cell[][]): Promise<void> {
         this.isLoading.set(true);
         try {
-            const currentConfig = this.columnConfig();
+            const currentConfig = this.columnConfig().map(column => ({
+                ...column,
+                field: column.lockSettings ? column.field : StringUtils.toKebabCase(column.name)
+            }));
 
             for (let rowIndex = 0; rowIndex < newData.length; rowIndex++) {
                 const row = newData[rowIndex];
